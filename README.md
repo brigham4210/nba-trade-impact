@@ -155,6 +155,26 @@ of the predictable variance).
 
 - Separate regression to the mean from the trade effect.
 
+## Daily update
+
+`scripts/daily_update.sh` downloads the newest games, rebuilds this season's stints and
+availability, regenerates `trade_ui.html`, and commits and pushes it when the data changed
+(so the file on GitHub has current rosters, ratings and injuries). A systemd user timer runs
+it every day at 10:00; if the computer was off, it runs at the next start-up. Log:
+`models/daily_update.log`.
+
+    # install the timer (once)
+    mkdir -p ~/.config/systemd/user
+    ln -sf "$PWD"/scripts/systemd/nba-trade-impact.{service,timer} ~/.config/systemd/user/
+    systemctl --user daemon-reload && systemctl --user enable --now nba-trade-impact.timer
+
+    systemctl --user start nba-trade-impact.service   # run it now
+    systemctl --user list-timers nba-trade-impact.timer
+    systemctl --user disable --now nba-trade-impact.timer   # stop daily updates
+
+It runs on your own computer because stats.nba.com and cdn.nba.com block GitHub's servers,
+so a GitHub-hosted Action cannot download the data.
+
 ## Pulling data
 
 ```bash

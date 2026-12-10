@@ -13,3 +13,4 @@ models/*.log
 
 # Local Claude settings
 .claude/settings.local.json
+models/.daily_update.lock

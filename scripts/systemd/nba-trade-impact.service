@@ -1,0 +1,10 @@
+[Unit]
+Description=NBA trade impact: pull newest games and push trade_ui.html
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/Documents/nba-trade-impact/scripts/daily_update.sh
+StandardOutput=append:%h/Documents/nba-trade-impact/models/daily_update.log
+StandardError=append:%h/Documents/nba-trade-impact/models/daily_update.log
