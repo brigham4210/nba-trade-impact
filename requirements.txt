@@ -1,0 +1,8 @@
+ipykernel==7.4.0
+jupyterlab==4.6.7
+matplotlib==3.11.2
+nba_api==1.12.0
+pandas==3.1.2
+pyarrow==26.0.1
+scikit-learn==1.9.1
+tqdm==4.70.1

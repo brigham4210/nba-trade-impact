@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NBA Trade Impact</title>
+<style>
+:root{
+  --bg:#F3F5F8; --surface:#FFFFFF; --ink:#141B26; --muted:#5D6778; --line:#D6DCE4; --soft:#EBEFF4;
+  --accent:#1F5FD1; --good:#1E8A4C; --bad:#C0392B; --wash:#6B7484; --new:#FFF6DB;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0F141B; --surface:#18202B; --ink:#E6EBF2; --muted:#99A3B3; --line:#2B3544; --soft:#212A36;
+  --accent:#6BA2FF; --good:#4CC384; --bad:#FF7B6B; --wash:#98A2B3; --new:#3A331C;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+h1{margin:0;font-size:24px;letter-spacing:-.01em}
+.sub{color:var(--muted);font:12px var(--mono);margin-top:4px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 13px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.55;cursor:wait}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+label.inline{display:flex;gap:6px;align-items:center;color:var(--muted)}
+input[type=text],input[type=search],input[type=date],input[type=number],select{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+.moves{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.move{display:grid;grid-template-columns:minmax(180px,2.2fr) 1fr auto 1fr auto;gap:8px;align-items:center}
+.move .arrow{color:var(--muted);text-align:center}
+.move input{width:100%}
+.hint{color:var(--muted);font-size:13px}
+.err{background:color-mix(in srgb,var(--bad) 12%,transparent);border:1px solid var(--bad);color:var(--ink);border-radius:8px;padding:9px 12px;margin:10px 0}
+.warn{background:var(--new);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:10px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0;font-size:20px}
+.big{font:700 30px/1.1 var(--mono);margin:6px 0 2px}
+.good{color:var(--good)} .bad{color:var(--bad)} .wash{color:var(--wash)}
+.verdict{font-size:13px;color:var(--muted)}
+.facts{font:12px var(--mono);color:var(--muted);margin:8px 0}
+.io{font-size:13px;margin:6px 0}
+.io b{font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--soft);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.n,th.n{text-align:right;font-family:var(--mono)}
+tr.new td{background:var(--new)}
+tr.rep td{color:var(--muted);font-style:italic}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--ink)}
+.tablewrap{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.tablewrap th{position:sticky;top:0;background:var(--surface)}
+.empty{color:var(--muted);padding:24px;text-align:center}
+.legend{font-size:12px;color:var(--muted);margin-top:10px}
+@media (max-width:700px){.move{grid-template-columns:1fr 1fr;}.move .arrow{display:none}.move input{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>NBA Trade Impact</h1>
+      <div class="sub" id="status">Loading…</div>
+    </div>
+    <button class="btn" id="refresh" title="Download the newest games and rebuild this season (about 20 seconds)">Refresh data</button>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="trade">Trade</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="ratings">Player ratings</button>
+  </div>
+
+  <section id="tab-trade">
+    <div class="panel">
+      <div class="row">
+        <label class="inline">Date <input type="date" id="date"></label>
+        <label class="inline"><input type="checkbox" id="healthy"> Everyone healthy</label>
+        <span class="hint">Ratings use only games before this date.</span>
+      </div>
+      <div class="moves" id="moves"></div>
+      <div class="row">
+        <button class="btn" id="add">+ Add player</button>
+        <button class="btn primary" id="predict">Predict</button>
+        <button class="btn ghost" id="clear">Clear</button>
+      </div>
+      <div id="tradeMsg"></div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section id="tab-ratings" hidden>
+    <div class="panel row">
+      <input type="search" id="rsearch" placeholder="Search player" style="flex:1 1 220px;max-width:320px">
+      <select id="rteam"><option value="">All teams</option></select>
+      <label class="inline">Min possessions <input type="number" id="rposs" value="1000" min="0" step="500" style="width:100px"></label>
+      <span class="hint" id="rcount"></span>
+    </div>
+    <div class="tablewrap"><table id="rtable"><thead><tr>
+      <th class="sort" data-k="name">Player</th><th class="sort" data-k="team">Team</th>
+      <th class="sort n" data-k="off">Offense</th><th class="sort n" data-k="def">Defense</th>
+      <th class="sort n" data-k="total">Total</th><th class="sort n" data-k="poss">Possessions</th>
+    </tr></thead><tbody></tbody></table></div>
+    <div class="legend">Points per 100 possessions vs an average player, from the last 3 seasons (recent games count more). Players with few possessions lean on box-score stats.</div>
+  </section>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const S = {meta:null, players:[], byLabel:new Map(), ratings:null, sort:{k:'total', dir:-1}};
+
+function el(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})){
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e && typeof v !== 'string') e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+async function api(path, body){
+  if (window.LOCAL_API) return window.LOCAL_API(path, body);  // standalone file: data is embedded
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({error:'Bad response from the server.'}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const fmt = (x, d=2) => (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(x).toFixed(d);
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+function verdict(x){
+  const a = Math.abs(x);
+  if (a < 0.5) return ['wash', 'About a wash'];
+  if (a < 1.5) return [x > 0 ? 'good' : 'bad', x > 0 ? 'Modestly better' : 'Modestly worse'];
+  return [x > 0 ? 'good' : 'bad', x > 0 ? 'Clearly better' : 'Clearly worse'];
+}
+
+/* ---------- header / meta ---------- */
+function showMeta(m){
+  S.meta = m;
+  $('status').textContent = `${m.season} season · games through ${m.latest_game} · expected change = ${m.shrink_factor.toFixed(2)} × roster change`
+    + (window.LOCAL_API ? ` · snapshot made ${window.SNAPSHOT.made}` : '');
+  const sel = $('rteam'); sel.replaceChildren(el('option', {value:''}, 'All teams'));
+  m.teams.forEach(t => sel.append(el('option', {value:t.abbr}, t.abbr)));
+}
+async function loadPlayers(){
+  S.players = await api('/api/players?date=' + $('date').value);
+  S.byLabel = new Map(S.players.map(p => [`${p.name} (${p.team})`, p]));
+  [...$('moves').children].forEach(row => row._refill && row._refill());  // new date or data: refresh each row's list
+}
+
+/* ---------- trade builder ---------- */
+function teamSelect(value){
+  const s = el('select', {}, el('option', {value:''}, 'Team'));
+  (S.meta?.teams || []).forEach(t => s.append(el('option', {value:t.abbr, selected:t.abbr === value}, t.abbr)));
+  return s;
+}
+let listSeq = 0;
+function addMove(pre){
+  const list = el('datalist', {id:'players-' + (++listSeq)});
+  const input = el('input', {type:'text', list:list.id, placeholder:'Player name', value:pre?.label || ''});
+  const from = teamSelect(pre?.from), to = teamSelect(pre?.to);
+  const row = el('div', {class:'move'}, input, from, el('span', {class:'arrow', text:'→'}), to,
+    el('button', {class:'btn ghost', title:'Remove', 'aria-label':'Remove player', onclick:() => row.remove()}, '×'), list);
+  // Suggestions: only the "from" team's players once a team is picked, everyone otherwise.
+  row._refill = () => {
+    const team = from.value;
+    list.replaceChildren(...S.players.filter(p => !team || p.team === team)
+      .map(p => el('option', {value:`${p.name} (${p.team})`})));
+    input.placeholder = team ? `Player on ${team}` : 'Player name';
+  };
+  input.addEventListener('change', () => {
+    const p = S.byLabel.get(input.value);
+    if (p && from.value !== p.team){ from.value = p.team; row._refill(); }
+  });
+  from.addEventListener('change', () => {
+    const p = S.byLabel.get(input.value.trim());
+    if (p && from.value && p.team !== from.value) input.value = '';  // typed player isn't on this team
+    row._refill();
+  });
+  row._refill();
+  $('moves').append(row);
+  if (!pre) input.focus();
+}
+function readMoves(){
+  return [...$('moves').children].map(row => {
+    const [input, from, , to] = row.children;
+    const p = S.byLabel.get(input.value.trim());
+    if (input.value.trim() && !p) throw new Error(`"${input.value}" isn't a player from the list. Pick one from the suggestions.`);
+    return p ? {player_id:p.id, from:from.value, to:to.value} : null;
+  }).filter(Boolean);
+}
+async function predict(){
+  const msg = $('tradeMsg'); msg.replaceChildren();
+  let moves;
+  try { moves = readMoves(); } catch (e){ msg.append(el('div', {class:'err', text:e.message})); return; }
+  const btn = $('predict'); btn.disabled = true; btn.textContent = 'Predicting…';
+  try {
+    const r = await api('/api/simulate', {date:$('date').value, healthy:$('healthy').checked, moves});
+    renderResults(r);
+  } catch (e){
+    msg.append(el('div', {class:'err', text:e.message}));
+  } finally { btn.disabled = false; btn.textContent = 'Predict'; }
+}
+function renderResults(r){
+  const box = $('results'); box.replaceChildren();
+  r.warnings.forEach(w => box.append(el('div', {class:'warn', text:w})));
+  const cards = el('div', {class:'cards'});
+  r.teams.forEach(t => {
+    const [cls, word] = verdict(t.expected_change);
+    const rows = t.rotation.map(p => el('tr', {class:p.replacement ? 'rep' : p.new ? 'new' : null},
+      el('td', {}, p.name + (p.new ? (p.out ? ' (new, out injured)' : ' (new)') : '')),
+      el('td', {class:'n'}, p.replacement ? '' : p.min_before.toFixed(1)),
+      el('td', {class:'n'}, p.min.toFixed(1)),
+      el('td', {class:'n'}, fmt(p.rating, 1))));
+    cards.append(el('div', {class:'card'},
+      el('h3', {text:t.abbr}),
+      el('div', {class:'big ' + cls, text:fmt(t.expected_change)}),
+      el('div', {class:'verdict', text:`${word} · expected change in net rating, pts per 100 possessions`}),
+      el('div', {class:'facts', text:`rating ${fmt(t.before)} → ${fmt(t.after)} · roster change ${fmt(t.roster_change)} × ${r.shrink_factor.toFixed(2)}`}),
+      t.in.length ? el('div', {class:'io'}, el('b', {text:'In: '}), t.in.join(', ')) : null,
+      t.out.length ? el('div', {class:'io'}, el('b', {text:'Out: '}), t.out.join(', ')) : null,
+      el('table', {}, el('thead', {}, el('tr', {}, el('th', {text:'Rotation'}), el('th', {class:'n', text:'Min before'}),
+        el('th', {class:'n', text:'Min after'}), el('th', {class:'n', text:'Rating'}))), el('tbody', {}, rows))));
+  });
+  box.append(cards, el('div', {class:'legend',
+    text:`As of ${r.date}${r.healthy ? ', everyone healthy' : ', players out 5+ games get 0 minutes'}. Under ±0.5 is a wash, ±0.5 to ±1.5 modest, beyond ±1.5 a big move. Ratings are points per 100 possessions vs average; "(replacement-level minutes)" is time left for end-of-bench players.`}));
+}
+
+/* ---------- ratings ---------- */
+async function loadRatings(){
+  if (S.ratings && S.ratings.date === $('date').value) return renderRatings();
+  $('rtable').tBodies[0].replaceChildren(el('tr', {}, el('td', {colspan:6, class:'empty', text:'Fitting ratings…'})));
+  try {
+    S.ratings = {date:$('date').value, rows:await api('/api/ratings?date=' + $('date').value)};
+    renderRatings();
+  } catch (e){
+    $('rtable').tBodies[0].replaceChildren(el('tr', {}, el('td', {colspan:6, class:'empty', text:e.message})));
+  }
+}
+function renderRatings(){
+  const q = $('rsearch').value.trim().toLowerCase(), team = $('rteam').value, minp = +$('rposs').value || 0;
+  const {k, dir} = S.sort;
+  const rows = S.ratings.rows.filter(p => (!q || p.name.toLowerCase().includes(q)) && (!team || p.team === team) && p.poss >= minp)
+    .sort((a, b) => (typeof a[k] === 'string' ? a[k].localeCompare(b[k]) : a[k] - b[k]) * dir);
+  $('rcount').textContent = `${rows.length} players`;
+  $('rtable').tBodies[0].replaceChildren(...rows.map(p => el('tr', {},
+    el('td', {text:p.name}), el('td', {text:p.team}), el('td', {class:'n', text:fmt(p.off, 1)}),
+    el('td', {class:'n', text:fmt(p.def, 1)}), el('td', {class:'n', text:fmt(p.total, 1)}),
+    el('td', {class:'n', text:p.poss.toLocaleString()}))));
+  document.querySelectorAll('#rtable th.sort').forEach(th =>
+    th.textContent = th.textContent.replace(/ [▲▼]$/, '') + (th.dataset.k === k ? (dir > 0 ? ' ▲' : ' ▼') : ''));
+}
+
+/* ---------- wiring ---------- */
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  $('tab-trade').hidden = b.dataset.tab !== 'trade';
+  $('tab-ratings').hidden = b.dataset.tab !== 'ratings';
+  if (b.dataset.tab === 'ratings') loadRatings();
+}));
+document.querySelectorAll('#rtable th.sort').forEach(th => th.addEventListener('click', () => {
+  S.sort = {k:th.dataset.k, dir:S.sort.k === th.dataset.k ? -S.sort.dir : (th.dataset.k === 'name' || th.dataset.k === 'team' ? 1 : -1)};
+  renderRatings();
+}));
+['rsearch', 'rteam', 'rposs'].forEach(id => $(id).addEventListener('input', () => S.ratings && renderRatings()));
+$('add').addEventListener('click', () => addMove());
+$('predict').addEventListener('click', predict);
+$('clear').addEventListener('click', () => { $('moves').replaceChildren(); $('results').replaceChildren(); $('tradeMsg').replaceChildren(); addMove(); addMove(); });
+$('date').addEventListener('change', async () => {
+  try { await loadPlayers(); } catch (e){ $('tradeMsg').replaceChildren(el('div', {class:'err', text:e.message})); }
+  if (!$('tab-ratings').hidden) loadRatings();
+});
+$('refresh').addEventListener('click', async () => {
+  const b = $('refresh'); b.disabled = true; b.textContent = 'Refreshing… (about 20 s)';
+  try { showMeta(await api('/api/refresh', {})); S.ratings = null; await loadPlayers(); $('tradeMsg').replaceChildren(); }
+  catch (e){ $('tradeMsg').replaceChildren(el('div', {class:'err', text:e.message})); }
+  finally { b.disabled = false; b.textContent = 'Refresh data'; }
+});
+
+(async () => {
+  $('date').value = today();
+  if (window.LOCAL_API){  // standalone snapshot: fixed date, no server to refresh from
+    $('date').value = window.SNAPSHOT.date; $('date').disabled = true; $('refresh').hidden = true;
+  }
+  try {
+    showMeta(await api('/api/meta'));
+    await loadPlayers();
+  } catch (e){ $('status').textContent = 'Could not load data: ' + e.message; }
+  addMove(); addMove();
+})();
+</script>
+</body>
+</html>

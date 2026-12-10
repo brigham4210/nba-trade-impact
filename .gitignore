@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Downloaded data (~700 MB): rebuild with pull_data.py and nti.pipeline
+data/
+
+# Regenerated model caches and run logs
+models/rapm_*.parquet
+models/*.log
+
+# Local Claude settings
+.claude/settings.local.json
